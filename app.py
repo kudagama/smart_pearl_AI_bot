@@ -5,16 +5,12 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
-from rag import answer_rag
 
 BASE=os.getenv('KNOWLEDGE_URL','https://smart-knowledge-hub-sandy.vercel.app').rstrip('/')
 app=FastAPI(title='Smart Knowledge Agent Assist Demo')
 app.mount('/static',StaticFiles(directory=Path(__file__).parent/'static'),name='static')
 class Query(BaseModel):
     transcript:str=Field(min_length=2,max_length=3000)
-
-class AskQuery(BaseModel):
-    question: str = Field(min_length=2, max_length=500)
 
 
 CATEGORIES=[
@@ -132,11 +128,11 @@ def format_guidance(record):
         'details': details,
     }
 
-APP_VERSION = "rag-agent-assist-20261204"
+APP_VERSION = "classic-knowledge-assist-20261204"
 
 @app.get('/api/version')
 def api_version():
-    return {'version': APP_VERSION, 'features': ['4g-prepaid-postpaid','4g-recharge-rules','trio-packages','source-grounded-rag'], 'ai_enabled': bool(os.getenv('OPENAI_API_KEY')), 'provider': 'OpenAI' if os.getenv('OPENAI_API_KEY') else 'not-configured'}
+    return {'version': APP_VERSION, 'mode': 'RULE_BASED_KNOWLEDGE_RETRIEVAL', 'features': ['4g-prepaid-postpaid','4g-recharge-rules','trio-packages','ftth-voice-tariffs','ftth-broadband-packages'], 'ai_enabled': False}
 
 @app.get('/')
 def home():return FileResponse(Path(__file__).parent/'static'/'index.html', headers={'Cache-Control':'no-store, max-age=0'})
@@ -373,17 +369,6 @@ def voice_call_charge_rows(payload, old=False):
         return []
 
 
-
-@app.post('/api/ask')
-async def ask(q: AskQuery):
-    """Demo-only RAG: refuse obvious customer identifiers before third-party model calls."""
-    question = q.question.strip()
-    if re.search(r'(?<!\d)(?:\+?94|0)\s*[- ]?\d{2}\s*[- ]?\d{3}\s*[- ]?\d{4}(?!\d)', question) or re.search(
-        r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', question
-    ):
-        from fastapi import HTTPException
-        raise HTTPException(status_code=400, detail='Do not enter customer phone numbers or email addresses in the demo.')
-    return await answer_rag(question, BASE)
 
 @app.post('/api/analyze')
 async def analyze(q:Query):
