@@ -73,18 +73,16 @@ python -m uvicorn app:app --reload
 If hosted, redeploy the **smart_pearl_AI_bot** project (not only the smart-knowledge-hub Vercel website); restart alone is not enough if the hosting platform has not deployed the latest Git commit. Force-reload the browser afterwards.
 
 
-## Smart PEARL Agent Assist — RAG + LLM mode (December 2026)
+## Current architecture — rule-based, no AI model (04 December 2026)
 
-The FastAPI app now has two **separate** answer modes in the Voice Studio UI:
+This repository runs the premium Smart PEARL Voice Agent Studio UI with FastAPI.
+It does NOT run OpenAI, Gemini, Ollama, embeddings, a custom LLM, or RAG generation.
+The `/api/analyze` endpoint classifies the sample question using keyword patterns,
+requests matching Knowledge Hub JSON via `KNOWLEDGE_URL`, and renders source-linked
+cards, package prices, calling charges or troubleshooting instructions.
+The `/api/version` endpoint returns `ai_enabled: false`.
 
-- **AI • RAG** uses POST `/api/ask` and fetches *public, product-focused* Knowledge Hub APIs for Fibre Broadband, FTTH Voice, Trio, 4G LTE, historical FTTH calling charges, and Megaline calling charges.
-- **Classic demo** uses the existing POST `/api/analyze` keyword/rule handler for operational demo scenarios, including LOS.
-
-RAG uses allowlisted fields only: database telemetry, tickets, personal details, SOP routing and unpublished SharePoint material are not included. It applies keyword ranking and optionally calls OpenAI Embeddings for semantic re-ranking, then prompts a chat model to answer **only from retrieved source excerpts** with numbered citations. Pricing/status remains reference-only until verified by the tariff owner.
-
-### Run on your own PC
-
-Clone or update `https://github.com/kudagama/smart_pearl_AI_bot` (do not run the old `voice-api-demo` folder):
+**Local setup (Windows PowerShell):**
 
 ```powershell
 cd D:\Projects\smart_pearl_AI_bot
@@ -95,26 +93,14 @@ python -m unittest discover -p "test_*.py"
 python -m uvicorn app:app --reload --port 8001
 ```
 
-Open `http://127.0.0.1:8001`. Without an API key, RAG will **retrieve and cite evidence only** and clearly label itself `RETRIEVAL_ONLY`; it does not pretend a model ran.
+Open http://127.0.0.1:8001 and select a suggested scenario or type a fictional question.
 
-### Enable AI generation and semantic retrieval
-
-Create a local `.env` file (gitignored) for your own reference, but note that plain `uvicorn` does **not** automatically load that file. Use PowerShell session environment variables instead, or start with a supported environment-file loader. Set your **own** OpenAI API key as an environment variable, **never in git or the browser**:
-
-```powershell
-$env:OPENAI_API_KEY = Read-Host "Enter OpenAI API key"
-$env:OPENAI_CHAT_MODEL = "gpt-4.1-mini"
-$env:OPENAI_EMBEDDING_MODEL = "text-embedding-3-small"
-$env:RAG_EMBEDDINGS = "1"
-python -m uvicorn app:app --reload --port 8001
-```
-
-The API key must have access to the selected models and a funded API account. ChatGPT subscription access is separate from API billing. The `/api/version` endpoint exposes only `ai_enabled`, never the key. With the key and successful model requests, `/api/ask` returns `mode: "RAG_LLM"`, `model`, an answer and source URLs. A failed model request is labeled `LLM_UNAVAILABLE`, not silently reported as successful AI. Set `RAG_EMBEDDINGS=0` to skip embedding calls and reduce cost.
-
-**Security & demo limitations:** The app must not receive real customer audio, telephone numbers, account records or protected internal documents without the appropriate authorization and privacy controls. Browser speech recognition can send transcripts to the browser vendor. Public Knowledge Hub data is fetched fresh per question (no persistent vector DB/index yet). This is an initial, source-grounded RAG prototype, not a production agent, model fine-tuning, continuous live-call assistant, or direct SharePoint integration.
-
-### API example
-
-```powershell
-Invoke-RestMethod -Uri http://127.0.0.1:8001/api/ask -Method Post -ContentType "application/json" -Body '{"question":"fiber packages"}'
-```
+**Important internal-network restriction:** The current default `KNOWLEDGE_URL`
+points to the public Vercel Knowledge Hub URL. This demo is **not an isolated
+company-intranet deployment**. For internal-only use, the Knowledge Hub and its
+data must be hosted on an approved internal endpoint and `KNOWLEDGE_URL` must
+point to that approved internal address. Browser-native speech recognition can
+also send audio/transcripts to the browser vendor; disable it or replace it with
+approved on-premises transcription before processing real calls.
+Do not use real customer information in this prototype. No 3CX live calls are
+connected. Confirm current tariff applicability before advising customers.
