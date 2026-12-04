@@ -378,8 +378,8 @@ def voice_call_charge_rows(payload, old=False):
 async def ask(q: AskQuery):
     """Demo-only RAG: refuse obvious customer identifiers before third-party model calls."""
     question = q.question.strip()
-    if re.search(r'(?<!\\d)(?:\\+?94|0)\\s*[- ]?\\d{2}\\s*[- ]?\\d{3}\\s*[- ]?\\d{4}(?!\\d)', question) or re.search(
-        r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}', question
+    if re.search(r'(?<!\d)(?:\+?94|0)\s*[- ]?\d{2}\s*[- ]?\d{3}\s*[- ]?\d{4}(?!\d)', question) or re.search(
+        r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', question
     ):
         from fastapi import HTTPException
         raise HTTPException(status_code=400, detail='Do not enter customer phone numbers or email addresses in the demo.')
