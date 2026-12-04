@@ -97,11 +97,26 @@ def docs_from_payload(payload, path, category, base_url):
     if path == "/api/knowledge-hub/voice":
         catalog = payload.get("catalog", payload)
         if isinstance(catalog, dict):
-            groups.append(("voice rates", catalog))
+            for key in ("callCharges", "packages"):
+                node = catalog.get(key)
+                if isinstance(node, dict):
+                    groups.append(("voice " + key, node))
+                elif isinstance(node, list):
+                    groups.extend(("voice " + key, p) for p in node if isinstance(p, dict))
     if path.endswith("/old-call-charges"):
-        groups.append(("old call rates", payload.get("catalog", payload)))
+        catalog = payload.get("catalog", payload)
+        if isinstance(catalog, dict):
+            rates = catalog.get("rates")
+            if isinstance(rates, list):
+                groups.extend(("old call rates", p) for p in rates if isinstance(p, dict))
+            else:
+                groups.append(("old call rates", catalog))
     if path.endswith("/calling-charges"):
-        groups.append(("megaline call rates", payload.get("catalog", payload)))
+        catalog = payload.get("catalog", payload)
+        if isinstance(catalog, dict):
+            for key in ("planA", "planB", "planC"):
+                if isinstance(catalog.get(key), dict):
+                    groups.append(("megaline " + key + " calling charges", catalog[key]))
     if path == "/api/knowledge-hub/trio":
         nested = payload.get("collections", {}).get("trio", {}) if isinstance(payload.get("collections"), dict) else {}
         if isinstance(nested, dict):
@@ -115,8 +130,14 @@ def docs_from_payload(payload, path, category, base_url):
             continue
         seen.add(text)
         title = str(item.get("name") or item.get("title") or category + " " + group)[:130]
+        keywords = {"Fibre Broadband":"fiber fibre ftth internet broadband packages pricing rental",
+                    "FTTH Voice":"fiber fibre ftth voice call calling charges rates on-net off-net",
+                    "Trio":"trio triple play shine vibe bundle price",
+                    "4G LTE":"4g lte mobile broadband prepaid postpaid packages",
+                    "FTTH Old Call Charges":"old historical fibre ftth voice calling charges 2017",
+                    "Megaline Call Charges":"megaline copper voice calling charges rates"}.get(category, "")
         result.append({"title": title, "text": text, "category": category,
-                       "url": origin, "group": group})
+                       "url": origin, "group": group, "keywords": keywords})
         if len(result) >= MAX_DOCS:
             break
     return result
@@ -145,7 +166,7 @@ def rank_lexical(question, docs, limit=12):
     ranked = []
     for doc in docs:
         title = set(terms(doc.get("title", "")))
-        category = set(terms(doc.get("category", "")))
+        category = set(terms(doc.get("category", "") + " " + doc.get("keywords", "")))
         body = set(terms(doc.get("text", "")))
         score = 5 * len(query & title) + 3 * len(query & category) + len(query & body)
         if score:
