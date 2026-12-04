@@ -127,7 +127,7 @@ def format_guidance(record):
         'details': details,
     }
 
-APP_VERSION = "voice-call-rates-fix-20261204"
+APP_VERSION = "fibre-packages-routing-20261204"
 
 @app.get('/api/version')
 def api_version():
@@ -170,6 +170,15 @@ def classify_intent(transcript):
         r'|\b(?:charges?|rates?|tariffs?|costs?|prices?)[\s-]*(?:for[\s-]+)?(?:calls?|calling|voice|telephone|phone)\b'
         r'|\bvoice[\s-]*(?:charges?|rates?|tariffs?)\b|කෝල්.*(?:ගාස්තු|මිල)|ඇමතුම්.*(?:ගාස්තු|මිල)', t
     ))
+    # "fiber packages" is a product question, never an LOS alarm.
+    asks_fibre_plans = bool(re.search(
+        r'\b(?:packages?|plans?|broadband|internet|rentals?|prices?|pricing|quotas?)\b'
+        r'|පැකේජ|පැකේජ්|මිල|ගාස්තු', t
+    ))
+    if fibre and asks_fibre_plans and not calls and not re.search(
+        r'\blos\b|loss of signal|\bfault\b|\bred\s+light\b|නොවැඩ|දෝෂ',t
+    ):
+        return 'ftth_broadband_packages', 'FTTH Fibre Broadband Packages'
     if fibre and calls:
         if re.search(r'\bold\b|before\s*2017|pre[\s-]*2017|පරණ', t):
             return 'ftth_old_call_charges', 'FTTH Old Voice Call Charges'
@@ -365,6 +374,7 @@ async def analyze(q:Query):
     # The 4G prices are published from a dedicated Knowledge Hub endpoint.
     paths = {'4g':'/api/knowledge-hub/4g',
              'trio_packages':'/api/knowledge-hub',
+             'ftth_broadband_packages':'/api/knowledge-hub/fibre',
              'ftth_call_charges':'/api/knowledge-hub/voice',
              'ftth_old_call_charges':'/api/knowledge-hub/ftth/old-call-charges',
              'megaline_call_charges':'/api/knowledge-hub/megaline/calling-charges'}
@@ -411,6 +421,30 @@ async def analyze(q:Query):
             response = await client.get(url, headers={'Accept':'application/json'})
             response.raise_for_status()
             payload = response.json()
+        if key == 'ftth_broadband_packages':
+            # Only parse dedicated /fibre packages; no generic root API fallback.
+            plans = payload.get('packages', []) if isinstance(payload, dict) else []
+            if not isinstance(plans, list):
+                plans = []
+            plans = [p for p in plans if isinstance(p,dict)]
+            return {
+                'issue':label,'category':key,'source':url,
+                'status':'matched' if plans else 'no_match',
+                'fibre_packages': [{
+                    'id':p.get('id'),
+                    'name':p.get('name'),
+                    'status':p.get('status'),
+                    'type':p.get('type'),
+                    'base_rental_lkr':p.get('baseRentalLkr'),
+                    'indicative_total_lkr':p.get('indicativeTotalLkr'),
+                    'tax_rate_percent':p.get('effectiveCompositeTaxRatePercent'),
+                    'download_mbps':p.get('downloadMbps'),
+                    'upload_mbps':p.get('uploadMbps'),
+                    'data_offering':p.get('dataOffering')
+                } for p in plans],
+                'date_note':'2026 source reference only; live offers, billed taxes and availability require verification.',
+                'message':'FTTH broadband packages sourced from dedicated Knowledge Hub catalog.' if plans else 'No verified fibre broadband package data returned.'
+            }
         if key in ('ftth_call_charges','ftth_old_call_charges'):
             is_old = key == 'ftth_old_call_charges'
             rows = voice_call_charge_rows(payload, old=is_old)
