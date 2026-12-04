@@ -2,6 +2,13 @@ import unittest
 from app import classify, select_records, format_guidance, classify_intent, four_g_information, trio_packages, voice_call_charge_rows
 
 class KnowledgeGuidanceTests(unittest.TestCase):
+    def test_fibre_broadband_package_queries_are_not_los_faults(self):
+        for query in ("fiber packages", "fibre broadband packages", "FTTH internet plans", "ෆයිබර් පැකේජ"):
+            self.assertEqual(classify_intent(query)[0], 'ftth_broadband_packages', query)
+
+    def test_fibre_fault_has_priority_when_los_is_explicit(self):
+        self.assertEqual(classify_intent("fiber LOS red light broadband down")[0], 'fiber_los')
+
     def test_fibre_call_charge_queries_do_not_route_to_los(self):
         for query in ("fiber call charges", "fibre calling charges", "FTTH voice call rates", "ෆයිබර් call charges"):
             self.assertEqual(classify_intent(query)[0], 'ftth_call_charges', query)
