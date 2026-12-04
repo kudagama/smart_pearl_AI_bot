@@ -123,3 +123,23 @@ security review are required before real agent use. No 3CX call capture exists.
 **Test:** Pull the latest main branch, run `python -m uvicorn app:app --reload --port 8001`,
 open `http://127.0.0.1:8001`, then try typing `fiber packages` or press the orb
 and say a fictional scenario. Voice features may not work on all browsers.
+
+## Conversation Mode prototype (04 December 2026)
+
+The Voice Studio keeps a **temporary, per-page conversation history** (up to
+18 bubbles) and carries forward the last successful Knowledge Hub category for
+simple follow-up questions. For example: "fibre packages" followed by "what
+are their prices?" keeps the Fibre package context. Mentioning an explicit new
+topic such as "4G prepaid packages" switches to that topic. Press **New session**
+to clear the visible history and topic context. The browser does not persist it.
+
+The existing `POST /api/analyze` accepts an optional `context_category`
+field, so old clients that only pass `transcript` still work. Responses remain
+rule-based and sourced from Knowledge Hub; the assistant does not generate
+open-ended ChatGPT-like dialogue or remember people. Browser voice turns are
+one-at-a-time; the assistant does **not** listen continuously during playback,
+capture 3CX calls, or run a self-hosted speech recognition engine.
+
+For local demonstration only, use fictional queries. Browser speech recognition
+and synthesis may use third-party services, and the default Knowledge Hub endpoint
+is public Vercel. This version is NOT an authorized internal-only SLT deployment.
