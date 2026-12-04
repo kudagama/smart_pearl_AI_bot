@@ -105,5 +105,26 @@ class KnowledgeGuidanceTests(unittest.TestCase):
         }]}}}
         self.assertEqual(trio_packages(data)[0]["total_price_lkr"], 6372.47)
 
+class ConversationContextTests(unittest.TestCase):
+    def test_fibre_followup_resolves_to_package_lookup(self):
+        from app import resolve_conversation_query
+        resolved = resolve_conversation_query("what are their prices?", "ftth_broadband_packages")
+        self.assertEqual(classify_intent(resolved)[0], "ftth_broadband_packages")
+
+    def test_explicit_new_topic_overrides_context(self):
+        from app import resolve_conversation_query
+        query = resolve_conversation_query("4G prepaid packages", "ftth_broadband_packages")
+        self.assertEqual(query, "4G prepaid packages")
+        self.assertEqual(classify_intent(query)[0], "4g")
+
+    def test_trio_short_followup(self):
+        from app import resolve_conversation_query
+        self.assertEqual(classify_intent(resolve_conversation_query("how much?", "trio_packages"))[0], "trio_packages")
+
+    def test_unrelated_question_does_not_inherit_context(self):
+        from app import resolve_conversation_query
+        self.assertEqual(resolve_conversation_query("weather forecast", "trio_packages"), "weather forecast")
+
+
 if __name__ == "__main__":
     unittest.main()
