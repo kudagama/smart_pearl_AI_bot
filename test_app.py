@@ -1,7 +1,30 @@
 import unittest
-from app import classify, select_records, format_guidance, classify_intent, four_g_information, trio_packages
+from app import classify, select_records, format_guidance, classify_intent, four_g_information, trio_packages, voice_call_charge_rows
 
 class KnowledgeGuidanceTests(unittest.TestCase):
+    def test_fibre_call_charge_queries_do_not_route_to_los(self):
+        for query in ("fiber call charges", "fibre calling charges", "FTTH voice call rates", "ෆයිබර් call charges"):
+            self.assertEqual(classify_intent(query)[0], 'ftth_call_charges', query)
+
+    def test_fibre_old_call_charges_have_separate_intent(self):
+        self.assertEqual(classify_intent("old fiber call charges")[0], 'ftth_old_call_charges')
+
+    def test_los_fault_still_works(self):
+        self.assertEqual(classify_intent("My fiber LOS light is red")[0], 'fiber_los')
+
+    def test_voice_tariffs_exclude_telemetry_and_preserve_rates(self):
+        payload = {'success':True,'telemetry':{'databaseName':'KNOWLEDGEHUB'},
+                   'catalog':{'callCharges':{
+                     'onNet':{'doublePlay':{'residential':{'active':1.7,'leisure':1.5},'business':{'firstThreeMinutes':1.7,'afterThreeMinutes':1.5}},
+                              'triplePlay':{'residential':{'active':1.5,'leisure':1.5},'business':{'firstThreeMinutes':1.5,'afterThreeMinutes':1.5}}},
+                     'offNet':{'doublePlay':{'residential':{'active':2.7,'leisure':2.0},'business':{'firstThreeMinutes':2.7,'afterThreeMinutes':2.0}},
+                               'triplePlay':{'residential':{'active':2.5,'leisure':2.0},'business':{'firstThreeMinutes':2.5,'afterThreeMinutes':2.0}}}}}}
+        rows=voice_call_charge_rows(payload)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0]['residential']['active_on'], 1.7)
+        self.assertEqual(rows[0]['business']['after_off'], 2.0)
+        self.assertEqual(voice_call_charge_rows({'telemetry': {'status':'active'}}), [])
+
     def test_generic_response_is_not_a_rule(self):
         envelope = {'success': True, 'telemetry': {'databaseName': 'KNOWLEDGEHUB'}, 'collections': {'rules': []}}
         self.assertEqual(select_records(envelope, 'general'), [])
