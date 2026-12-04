@@ -50,3 +50,25 @@ One supported shape for the Master Knowledge Hub JSON response is:
 ```
 
 These are **schema examples, not actual offerings**. Fill amounts and package details from the official 4G source only. The app also accepts top-level `four_g`, `fourG`, `4gPackages`, and similar collections.
+
+## FTTH Voice Calling Charges demo (04 December 2026)
+
+The `/api/analyze` endpoint prioritizes voice tariff requests before broad LOS/fibre fault keywords.
+
+- `fiber call charges` → FTTH Voice (tariffs from `/api/knowledge-hub/voice`)
+- `old fiber call charges` → old FTTH tariff catalog (`/api/knowledge-hub/ftth/old-call-charges`)
+- `megaline calling charges` → Megaline tariff catalog
+- `fiber LOS light red` → separate LOS fault workflow
+
+The frontend shows grouped calling-charge tables, not the Knowledge Hub raw JSON envelope or database telemetry. Tariffs are historical source references; confirm current billing rates.
+
+**If you still see the old “Voice Demo / Analyze transcript” page, the currently running process or deployment is using old files.** The current repository page says **“Smart Knowledge Hub — Agent Assist”** and has the **“Find recommended guidance”** button. Check `http://127.0.0.1:8000/api/version` for `voice-call-rates-fix-20261204`; if older, pull `main` and restart:
+
+```powershell
+git pull origin main
+python -m unittest test_app.py
+python -m uvicorn app:app --reload
+```
+
+If hosted, redeploy the **smart_pearl_AI_bot** project (not only the smart-knowledge-hub Vercel website); restart alone is not enough if the hosting platform has not deployed the latest Git commit. Force-reload the browser afterwards.
+
