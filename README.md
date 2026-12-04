@@ -77,44 +77,44 @@ If hosted, redeploy the **smart_pearl_AI_bot** project (not only the smart-knowl
 
 The FastAPI app now has two **separate** answer modes in the Voice Studio UI:
 
-- **AI • RAG** uses POST \`/api/ask\` and fetches *public, product-focused* Knowledge Hub APIs for Fibre Broadband, FTTH Voice, Trio, 4G LTE, historical FTTH calling charges, and Megaline calling charges.
-- **Classic demo** uses the existing POST \`/api/analyze\` keyword/rule handler for operational demo scenarios, including LOS.
+- **AI • RAG** uses POST `/api/ask` and fetches *public, product-focused* Knowledge Hub APIs for Fibre Broadband, FTTH Voice, Trio, 4G LTE, historical FTTH calling charges, and Megaline calling charges.
+- **Classic demo** uses the existing POST `/api/analyze` keyword/rule handler for operational demo scenarios, including LOS.
 
 RAG uses allowlisted fields only: database telemetry, tickets, personal details, SOP routing and unpublished SharePoint material are not included. It applies keyword ranking and optionally calls OpenAI Embeddings for semantic re-ranking, then prompts a chat model to answer **only from retrieved source excerpts** with numbered citations. Pricing/status remains reference-only until verified by the tariff owner.
 
 ### Run on your own PC
 
-Clone or update \`https://github.com/kudagama/smart_pearl_AI_bot\` (do not run the old \`voice-api-demo\` folder):
+Clone or update `https://github.com/kudagama/smart_pearl_AI_bot` (do not run the old `voice-api-demo` folder):
 
-\`\`\`powershell
+```powershell
 cd D:\Projects\smart_pearl_AI_bot
 git pull origin main
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 python -m unittest discover -p "test_*.py"
 python -m uvicorn app:app --reload --port 8001
-\`\`\`
+```
 
-Open \`http://127.0.0.1:8001\`. Without an API key, RAG will **retrieve and cite evidence only** and clearly label itself \`RETRIEVAL_ONLY\`; it does not pretend a model ran.
+Open `http://127.0.0.1:8001`. Without an API key, RAG will **retrieve and cite evidence only** and clearly label itself `RETRIEVAL_ONLY`; it does not pretend a model ran.
 
 ### Enable AI generation and semantic retrieval
 
-Create a local \`.env\` file (gitignored) for your own reference, but note that plain \`uvicorn\` does **not** automatically load that file. Use PowerShell session environment variables instead, or start with a supported environment-file loader. Set your **own** OpenAI API key as an environment variable, **never in git or the browser**:
+Create a local `.env` file (gitignored) for your own reference, but note that plain `uvicorn` does **not** automatically load that file. Use PowerShell session environment variables instead, or start with a supported environment-file loader. Set your **own** OpenAI API key as an environment variable, **never in git or the browser**:
 
-\`\`\`powershell
+```powershell
 $env:OPENAI_API_KEY = Read-Host "Enter OpenAI API key"
 $env:OPENAI_CHAT_MODEL = "gpt-4.1-mini"
 $env:OPENAI_EMBEDDING_MODEL = "text-embedding-3-small"
 $env:RAG_EMBEDDINGS = "1"
 python -m uvicorn app:app --reload --port 8001
-\`\`\`
+```
 
-The API key must have access to the selected models and a funded API account. ChatGPT subscription access is separate from API billing. The \`/api/version\` endpoint exposes only \`ai_enabled\`, never the key. With the key and successful model requests, \`/api/ask\` returns \`mode: "RAG_LLM"\`, \`model\`, an answer and source URLs. A failed model request is labeled \`LLM_UNAVAILABLE\`, not silently reported as successful AI. Set \`RAG_EMBEDDINGS=0\` to skip embedding calls and reduce cost.
+The API key must have access to the selected models and a funded API account. ChatGPT subscription access is separate from API billing. The `/api/version` endpoint exposes only `ai_enabled`, never the key. With the key and successful model requests, `/api/ask` returns `mode: "RAG_LLM"`, `model`, an answer and source URLs. A failed model request is labeled `LLM_UNAVAILABLE`, not silently reported as successful AI. Set `RAG_EMBEDDINGS=0` to skip embedding calls and reduce cost.
 
 **Security & demo limitations:** The app must not receive real customer audio, telephone numbers, account records or protected internal documents without the appropriate authorization and privacy controls. Browser speech recognition can send transcripts to the browser vendor. Public Knowledge Hub data is fetched fresh per question (no persistent vector DB/index yet). This is an initial, source-grounded RAG prototype, not a production agent, model fine-tuning, continuous live-call assistant, or direct SharePoint integration.
 
 ### API example
 
-\`\`\`powershell
+```powershell
 Invoke-RestMethod -Uri http://127.0.0.1:8001/api/ask -Method Post -ContentType "application/json" -Body '{"question":"fiber packages"}'
-\`\`\`
+```
