@@ -11,6 +11,39 @@ app=FastAPI(title='Smart Knowledge Agent Assist Demo')
 app.mount('/static',StaticFiles(directory=Path(__file__).parent/'static'),name='static')
 class Query(BaseModel):
     transcript:str=Field(min_length=2,max_length=3000)
+    context_category:str|None=None
+
+def resolve_conversation_query(transcript, context_category=None):
+    """Resolve narrow, explicit follow-ups without inventing knowledge or inferred facts."""
+    text = transcript.strip()
+    t = text.lower()
+    category = (context_category or '').strip()
+    # An explicit new topic always wins over previous context.
+    explicit = bool(re.search(r'\b(?:fibre|fiber|ftth|megaline|copper|4\s*g|lte|trio|peotv|peo\s*tv|los)\b|ෆයිබර්|ට්‍රියෝ', t))
+    if explicit or category not in {
+        'ftth_broadband_packages','ftth_call_charges','ftth_old_call_charges',
+        'trio_packages','4g','megaline_call_charges','fiber_los','slow_internet'
+    }:
+        return text
+    if not re.search(r'\b(?:it|its|their|them|those|these|that|the|what|how|much|charges?|price|pricing|cost|plans?|packages?|rates?|tax|benefits?|details?|more|about|old|previous|again)\b|ඒක|ඒව|මිල|ගාස්තු', t):
+        return text
+    # Keep context only for clearly short follow-ups; do not override a new detailed query.
+    if len(text.split()) > 11:
+        return text
+    if category in ('ftth_broadband_packages','ftth_call_charges','ftth_old_call_charges','fiber_los','slow_internet'):
+        if re.search(r'\b(?:call|calling|voice|telephone)\b', t) and re.search(r'\b(?:charges?|rates?|prices?)\b',t):
+            return 'fiber ' + text
+        if re.search(r'\b(?:old|previous)\b',t) and re.search(r'\b(?:call|calling|rates?|charges?)\b',t):
+            return 'fiber ' + text
+        if re.search(r'\b(?:prices?|pricing|rent|packages?|plans?|cost|tax|details|benefits)\b|මිල|ගාස්තු',t):
+            return 'fiber packages ' + text
+    if category == 'trio_packages':
+        return 'Trio package prices ' + text
+    if category == '4g':
+        return '4G ' + text
+    if category == 'megaline_call_charges':
+        return 'Megaline calling charges ' + text
+    return text
 
 
 CATEGORIES=[
@@ -128,11 +161,11 @@ def format_guidance(record):
         'details': details,
     }
 
-APP_VERSION = "classic-knowledge-assist-20261204"
+APP_VERSION = "conversation-agent-assist-20261204"
 
 @app.get('/api/version')
 def api_version():
-    return {'version': APP_VERSION, 'mode': 'RULE_BASED_KNOWLEDGE_RETRIEVAL', 'features': ['4g-prepaid-postpaid','4g-recharge-rules','trio-packages','ftth-voice-tariffs','ftth-broadband-packages'], 'ai_enabled': False}
+    return {'version': APP_VERSION, 'mode': 'RULE_BASED_KNOWLEDGE_RETRIEVAL', 'features': ['4g-prepaid-postpaid','4g-recharge-rules','trio-packages','ftth-voice-tariffs','ftth-broadband-packages','rule-based-context-followups'], 'ai_enabled': False}
 
 @app.get('/')
 def home():return FileResponse(Path(__file__).parent/'static'/'index.html', headers={'Cache-Control':'no-store, max-age=0'})
@@ -372,7 +405,8 @@ def voice_call_charge_rows(payload, old=False):
 
 @app.post('/api/analyze')
 async def analyze(q:Query):
-    key,label = classify_intent(q.transcript)
+    effective_query = resolve_conversation_query(q.transcript, q.context_category)
+    key,label = classify_intent(effective_query)
     # The 4G prices are published from a dedicated Knowledge Hub endpoint.
     paths = {'4g':'/api/knowledge-hub/4g',
              'trio_packages':'/api/knowledge-hub',
