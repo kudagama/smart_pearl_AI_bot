@@ -5,12 +5,17 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from rag import answer_rag
 
 BASE=os.getenv('KNOWLEDGE_URL','https://smart-knowledge-hub-sandy.vercel.app').rstrip('/')
 app=FastAPI(title='Smart Knowledge Agent Assist Demo')
 app.mount('/static',StaticFiles(directory=Path(__file__).parent/'static'),name='static')
 class Query(BaseModel):
     transcript:str=Field(min_length=2,max_length=3000)
+
+class AskQuery(BaseModel):
+    question: str = Field(min_length=2, max_length=500)
+
 
 CATEGORIES=[
  ('fiber_los','Fiber / LOS signal fault',[r'\blos\b',r'loss of signal',r'optical signal',r'fiber.*red',r'fibre.*red',r'router.*red',r'රතු',r'ෆයිබර්']),
@@ -127,11 +132,11 @@ def format_guidance(record):
         'details': details,
     }
 
-APP_VERSION = "fibre-packages-routing-20261204"
+APP_VERSION = "rag-agent-assist-20261204"
 
 @app.get('/api/version')
 def api_version():
-    return {'version': APP_VERSION, 'features': ['4g-prepaid-postpaid','4g-recharge-rules','trio-packages']}
+    return {'version': APP_VERSION, 'features': ['4g-prepaid-postpaid','4g-recharge-rules','trio-packages','source-grounded-rag'], 'ai_enabled': bool(os.getenv('OPENAI_API_KEY')), 'provider': 'OpenAI' if os.getenv('OPENAI_API_KEY') else 'not-configured'}
 
 @app.get('/')
 def home():return FileResponse(Path(__file__).parent/'static'/'index.html', headers={'Cache-Control':'no-store, max-age=0'})
@@ -367,6 +372,12 @@ def voice_call_charge_rows(payload, old=False):
     except (KeyError, TypeError):
         return []
 
+
+
+@app.post('/api/ask')
+async def ask(q: AskQuery):
+    """RAG entry point. Distinct from deterministic /api/analyze for compatibility."""
+    return await answer_rag(q.question.strip(), BASE)
 
 @app.post('/api/analyze')
 async def analyze(q:Query):
