@@ -127,7 +127,7 @@ def format_guidance(record):
         'details': details,
     }
 
-APP_VERSION = "4g-dashboard-fix-20261122-b"
+APP_VERSION = "voice-call-rates-fix-20261204"
 
 @app.get('/api/version')
 def api_version():
@@ -161,10 +161,21 @@ def list_of(value):
 
 def classify_intent(transcript):
     t = transcript.lower()
-    # Check 4G before generic fault classification, including requests spoken
-    # as "four g", "4 g", "LTE", or Sinhala 4G references.
+    # Tariff/product intent takes priority over generic fault classification.
     if re.search(r'4\s*g|four\s*g|\blte\b|4ජී|ෆෝජී', t, re.I):
         return '4g', '4G LTE Services'
+    fibre = bool(re.search(r'\b(?:fibre|fiber|ftth|smartline)\b|ෆයිබර්|ෆයිබ', t))
+    calls = bool(re.search(
+        r'\bcall(?:ing)?[\s-]*(?:charges?|rates?|tariffs?|costs?|prices?)\b'
+        r'|\b(?:charges?|rates?|tariffs?|costs?|prices?)[\s-]*(?:for[\s-]+)?(?:calls?|calling|voice|telephone|phone)\b'
+        r'|\bvoice[\s-]*(?:charges?|rates?|tariffs?)\b|කෝල්.*(?:ගාස්තු|මිල)|ඇමතුම්.*(?:ගාස්තු|මිල)', t
+    ))
+    if fibre and calls:
+        if re.search(r'\bold\b|before\s*2017|pre[\s-]*2017|පරණ', t):
+            return 'ftth_old_call_charges', 'FTTH Old Voice Call Charges'
+        return 'ftth_call_charges', 'FTTH Voice Calling Charges'
+    if re.search(r'\b(?:megaline|copper|adsl)\b',t) and calls:
+        return 'megaline_call_charges','Megaline Voice Calling Charges'
     if re.search(r'\btrio\b|\bshine\b|\bvibe\b', t) and re.search(r'price|cost|rent|package|plan|මිල|ගාස්තු', t):
         return 'trio_packages', 'Trio Package Prices'
     return classify(transcript)
@@ -298,11 +309,66 @@ def trio_packages(payload):
         'highlights': p.get('highlights',[]),
     } for p in packages if isinstance(p,dict)]
 
+
+def voice_call_charge_rows(payload, old=False):
+    """Read only actual tariff catalog fields; never treat API telemetry as prices."""
+    data = payload.get('catalog', payload) if isinstance(payload, dict) else {}
+    if not isinstance(data, dict):
+        return []
+    if old:
+        entries = data.get('rates', [])
+        by_kind = {str(row.get('id')): row for row in entries if isinstance(row, dict)} if isinstance(entries, list) else {}
+        on, off = by_kind.get('on-net'), by_kind.get('off-net')
+        if not on or not off:
+            return []
+        try:
+            return [{
+                'bundle': bundle,
+                'residential': {
+                    'active_on': on[bundle]['residential']['active'],
+                    'active_off': off[bundle]['residential']['active'],
+                    'leisure_on': on[bundle]['residential']['leisure'],
+                    'leisure_off': off[bundle]['residential']['leisure']},
+                'business': {
+                    'first_on': on[bundle]['business']['upToThirdMinute'],
+                    'first_off': off[bundle]['business']['upToThirdMinute'],
+                    'after_on': on[bundle]['business']['beyondThirdMinute'],
+                    'after_off': off[bundle]['business']['beyondThirdMinute']}}
+                for bundle in ('doublePlay', 'triplePlay')]
+        except (KeyError, TypeError):
+            return []
+    charges = data.get('callCharges', {})
+    if not isinstance(charges, dict):
+        return []
+    on, off = charges.get('onNet', {}), charges.get('offNet', {})
+    try:
+        return [{
+            'bundle': bundle,
+            'residential': {
+                'active_on': on[bundle]['residential']['active'],
+                'active_off': off[bundle]['residential']['active'],
+                'leisure_on': on[bundle]['residential']['leisure'],
+                'leisure_off': off[bundle]['residential']['leisure']},
+            'business': {
+                'first_on': on[bundle]['business']['firstThreeMinutes'],
+                'first_off': off[bundle]['business']['firstThreeMinutes'],
+                'after_on': on[bundle]['business']['afterThreeMinutes'],
+                'after_off': off[bundle]['business']['afterThreeMinutes']}}
+            for bundle in ('doublePlay', 'triplePlay')]
+    except (KeyError, TypeError):
+        return []
+
+
 @app.post('/api/analyze')
 async def analyze(q:Query):
     key,label = classify_intent(q.transcript)
     # The 4G prices are published from a dedicated Knowledge Hub endpoint.
-    path = '/api/knowledge-hub/4g' if key == '4g' else '/api/knowledge-hub' if key == 'trio_packages' else endpoint(key)
+    paths = {'4g':'/api/knowledge-hub/4g',
+             'trio_packages':'/api/knowledge-hub',
+             'ftth_call_charges':'/api/knowledge-hub/voice',
+             'ftth_old_call_charges':'/api/knowledge-hub/ftth/old-call-charges',
+             'megaline_call_charges':'/api/knowledge-hub/megaline/calling-charges'}
+    path = paths.get(key, endpoint(key))
     url = BASE + path
     try:
         async with httpx.AsyncClient(timeout=20, follow_redirects=False) as client:
@@ -345,6 +411,25 @@ async def analyze(q:Query):
             response = await client.get(url, headers={'Accept':'application/json'})
             response.raise_for_status()
             payload = response.json()
+        if key in ('ftth_call_charges','ftth_old_call_charges'):
+            is_old = key == 'ftth_old_call_charges'
+            rows = voice_call_charge_rows(payload, old=is_old)
+            return {
+                'issue':label,'category':key,'source':url,
+                'status':'matched' if rows else 'no_match',
+                'call_rates':rows,
+                'date_note':'Before 20 January 2017 — OLD rates' if is_old else 'From 20 January 2017 — historical rate reference; current tariffs unverified.',
+                'message':'FTTH Voice call-rate data retrieved from Knowledge Hub.' if rows else 'No verified FTTH call rates were found.'
+            }
+        if key == 'megaline_call_charges':
+            catalog = payload.get('catalog', {}) if isinstance(payload,dict) else {}
+            plan = catalog.get('planA', {}) if isinstance(catalog,dict) else {}
+            rows = plan.get('rows', []) if isinstance(plan,dict) else []
+            return {'issue':label,'category':key,'source':url,
+                    'status':'matched' if isinstance(rows,list) and rows else 'no_match',
+                    'megaline_rates':rows if isinstance(rows,list) else [],
+                    'date_note':'Plan A from 20 January 2017 — source reference.',
+                    'message':'Megaline call rates retrieved.' if rows else 'No Megaline call rates found.'}
         if key == 'trio_packages':
             items = trio_packages(payload)
             return {'issue':label,'category':key,'source':url,
