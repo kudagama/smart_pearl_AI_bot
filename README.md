@@ -143,3 +143,7 @@ capture 3CX calls, or run a self-hosted speech recognition engine.
 For local demonstration only, use fictional queries. Browser speech recognition
 and synthesis may use third-party services, and the default Knowledge Hub endpoint
 is public Vercel. This version is NOT an authorized internal-only SLT deployment.
+
+## Personalized officer voice demo
+
+Set an **Officer name (demo)** such as `Saveen`, then click **Set name**. The assistant greets that name and uses it in short, friendly, source-grounded summaries for Trio, Fibre, and other Knowledge Hub queries. The visible assistant bubble may include a Sinhala/Singlish-style line when the Sinhala language selector is used; spoken replies remain English for predictable browser text-to-speech pronunciation. This is a temporary page-only demo profile and **does not authenticate or identify a PEARL officer**. Name input is not sent to Knowledge Hub APIs and is not persisted by this page. There is no live PEARL/3CX login integration yet. For real SLT deployment, obtain an officer's verified display name from an approved backend-authenticated session, not untrusted browser fields.
