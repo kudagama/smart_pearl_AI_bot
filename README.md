@@ -104,3 +104,22 @@ also send audio/transcripts to the browser vendor; disable it or replace it with
 approved on-premises transcription before processing real calls.
 Do not use real customer information in this prototype. No 3CX live calls are
 connected. Confirm current tariff applicability before advising customers.
+
+## JARVIS-style voice assistant demo (04 December 2026)
+
+The existing premium Voice Studio now supports one-shot browser microphone input,
+optional **auto-search after speaking**, Knowledge Hub result cards, and
+optional spoken summaries via browser speech synthesis. Use **Voice replies ON/OFF**
+to mute speech or **Stop listening** to finish a microphone turn. These features
+are browser-dependent and do not constitute an LLM or autonomous assistant.
+
+**Privacy:** Browser speech recognition or speech synthesis may rely on online
+vendor services. Run *only fictional demo questions*. Do not send internal
+SLT information, live calls, private Knowledge Hub records or customer details.
+The default Knowledge Hub API is public Vercel and is NOT an internal-only deployment.
+An SLT-approved on-prem speech pipeline, internal Knowledge Hub endpoint and
+security review are required before real agent use. No 3CX call capture exists.
+
+**Test:** Pull the latest main branch, run `python -m uvicorn app:app --reload --port 8001`,
+open `http://127.0.0.1:8001`, then try typing `fiber packages` or press the orb
+and say a fictional scenario. Voice features may not work on all browsers.
