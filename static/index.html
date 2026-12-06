@@ -187,9 +187,41 @@ function renderCallingCharges(root,data){
  const p=el('p','muted','Historical source tariff only; confirm current prices, billing unit and tax before advising a customer.');root.append(p);
 }
 function render(data){const root=$('result');root.replaceChildren(el('h2','',data.issue||'Analysis result'),el('p',data.status==='matched'?'good':'warn',data.message));const source=el('p','muted','Source: ');const link=el('a','',data.source||'#');link.href=data.source||'#';link.target='_blank';link.rel='noopener noreferrer';source.append(link);root.append(source);if(data.category==='ftth_broadband_packages'){renderFibrePackages(root,data);return}if(['ftth_call_charges','ftth_old_call_charges','megaline_call_charges'].includes(data.category)){renderCallingCharges(root,data);return}if(data.category==='4g'){renderFourG(root,data);return}if(data.category==='trio_packages'){renderPackages(root,data);return}if(!data.guidance?.length){root.append(el('div','empty','No verified matching guidance available for this query.'));return}data.guidance.forEach((item,index)=>{const card=el('article','record');card.append(el('h3','',item.title||'Matching knowledge record '+(index+1)));if(item.rule_id)card.append(el('span','pill','Rule ID: '+item.rule_id));section(card,'🛠️ Recommended troubleshooting',item.steps,true);section(card,'💬 Questions to ask customer',item.questions,true);section(card,'🎫 TT routing and escalation',item.routing);if(item.details?.length){const more=el('details');more.append(el('summary','','Additional source details'));item.details.forEach(detail=>{const field=el('div','field');field.append(el('div','field-name',detail.label));field.append(el('div','field-value',stringify(detail.value)));more.append(field)});card.append(more)}root.append(card)})}
+const TOOLKIT_BASE='https://smart-knowledge-hub-sandy.vercel.app/knowledge-hub/agent-toolkit';
+function detectToolCommand(query){
+ const t=query.toLowerCase().replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ');
+ if(/(?:calculate|calculator|bill estimate|monthly bill|bill total|tax breakdown)/.test(t))
+   return {name:'Smart Bill Calculator',url:TOOLKIT_BASE+'/bill-calculator',spoken:'I can open the reference bill calculator for you.'};
+ if(/(?:peo tv|peotv|peo television)/.test(t)&&/(?:guide|channel|list|hd|sports|show|find)/.test(t))
+   return {name:'PEO TV Guide',url:TOOLKIT_BASE+'/peo-tv-guide',spoken:'Here is the source-linked PEO TV guide.'};
+ if(/(?:guided|sop|troubleshoot|ticket draft|tt draft)/.test(t))
+   return {name:'Agent Toolkit',url:TOOLKIT_BASE,spoken:'I have prepared the agent toolkit for guided troubleshooting.'};
+ return null;
+}
+function showToolLink(tool){
+ const result=$('result');
+ const card=document.createElement('div');card.className='panel';
+ const title=document.createElement('h3');title.textContent=tool.name;
+ const details=document.createElement('p');details.textContent='Open the source-linked reference tool in a new tab. Review source status before advising a customer.';
+ const a=document.createElement('a');a.textContent='OPEN '+tool.name.toUpperCase()+' ↗';a.href=tool.url;a.target='_blank';a.rel='noopener noreferrer';a.style.cssText='display:inline-block;margin-top:12px;padding:12px 16px;border:1px solid #9882ff;border-radius:12px;background:#554ca5;color:#fff;font-weight:800';
+ card.append(title,details,a);result.replaceChildren(card);
+}
 async function runAnalysis(){
  const transcript=$('transcript').value.trim();
  if(transcript.length<2)return alert('Please speak or type a sample issue.');
+ const tool=detectToolCommand(transcript);
+ if(tool){
+  ++requestSerial;stopSpeech();
+  appendConversation('user',transcript);
+  $('transcript').value='';
+  const personalized=(officerName?officerName+', ':'')+tool.spoken+' Have a look at your screen and select Open '+tool.name+'.';
+  appendConversation('assistant',personalized);
+  $('jarvisAnswer').textContent=personalized;
+  showToolLink(tool);
+  voiceState('ready','Tool ready. Select the link shown on screen.');
+  say(personalized);
+  return;
+ }
  const serial=++requestSerial;
  stopSpeech();$('jarvisAnswer').textContent='';
  appendConversation('user',transcript);
