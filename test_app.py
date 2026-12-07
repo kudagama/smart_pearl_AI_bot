@@ -124,6 +124,16 @@ class PeoTvCatalogueTests(unittest.TestCase):
         self.assertEqual(classify_intent("Trio Shine package prices")[0], "trio_packages")
 
 
+class ExactPackageNameTests(unittest.TestCase):
+    def test_standalone_fibre_starter_is_package_query(self):
+        for term in ("Fiber Starter", "Fibre Starter", "What is Fiber Starter?"):
+            self.assertEqual(classify_intent(term)[0], "ftth_broadband_packages", term)
+
+    def test_standalone_trio_shine_is_package_query(self):
+        for term in ("Trio Shine", "What is Trio Shine?", "Trio Shine package price"):
+            self.assertEqual(classify_intent(term)[0], "trio_packages", term)
+
+
 class ConversationContextTests(unittest.TestCase):
     def test_fibre_followup_resolves_to_package_lookup(self):
         from app import resolve_conversation_query
