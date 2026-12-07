@@ -40,7 +40,7 @@ function recordCount(data){
  if(data.category==='ftth_broadband_packages')return (data.fibre_packages||[]).length;
  if(data.category==='4g')return (data.packages||[]).length||(data.four_g||[]).length;
  if(data.category==='trio_packages')return (data.packages||[]).length;
- if(data.category==='peo_tv_catalog')return (data.peo_channels||[]).length||(data.peo_packages||[]).length;
+ if(data.category==='peo_tv_catalog')return data.selected_package?1:((data.peo_channels||[]).length||(data.peo_packages||[]).length);
  if(['ftth_call_charges','ftth_old_call_charges'].includes(data.category))return (data.call_rates||[]).length;
  if(data.category==='megaline_call_charges')return (data.megaline_rates||[]).length;
  return (data.guidance||[]).length;
@@ -49,6 +49,12 @@ function friendlyAnswer(data){
  const name=officerName?officerName+', ':'', count=recordCount(data);
  const si=$('language').value==='si-LK';
  if(data.status==='unavailable'){return {display:si?name+'Knowledge Hub එක දැන් unavailable. ටිකකින් ආයෙ try කරමු.':name+'the Knowledge Hub is unavailable right now. Try again shortly.',spoken:name+'the Knowledge Hub is unavailable right now. Please try again.'}}
+ if(data.category==='peo_tv_catalog'&&data.selected_package){
+  const p=data.selected_package,c=p.channelCounts||{};
+  const rental=p.rentalLkr==null?'not specified':'Rs. '+Number(p.rentalLkr).toLocaleString('en-LK')+' per month';
+  const spoken=name+'I found '+p.name+'. Excel reference monthly rental is '+rental+'. Included channel rows: '+(c.included??'not stated')+'. Extra charge rows: '+(c.extraCharge??'not stated')+'. Please verify current prices and availability.';
+  return {display:spoken,spoken};
+ }
  if(data.status!=='matched'||count===0){return {display:si?name+'මේ ප්‍රශ්නයට verified data හම්බුණේ නැහැ. වෙන විදිහකට search කරලා බලමුද?':name+'I could not find a verified answer for that. Shall we try another search?',spoken:name+'I could not find a verified answer for that. Shall we try another search?'}}
  const what=data.category==='peo_tv_catalog'?'PEO TV package and channel references':data.category==='trio_packages'?'Trio packages':data.category==='ftth_broadband_packages'?'Fibre broadband packages':data.category==='4g'?'4G information':data.category==='megaline_call_charges'?'Megaline call charges':
  ['ftth_call_charges','ftth_old_call_charges'].includes(data.category)?'Fibre voice call charges':data.category==='fiber_los'?'LOS troubleshooting guidance':
