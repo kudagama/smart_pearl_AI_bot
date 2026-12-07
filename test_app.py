@@ -105,6 +105,25 @@ class KnowledgeGuidanceTests(unittest.TestCase):
         }]}}}
         self.assertEqual(trio_packages(data)[0]["total_price_lkr"], 6372.47)
 
+class PeoTvCatalogueTests(unittest.TestCase):
+    def test_peo_tv_queries_route_to_catalogue(self):
+        for question in (
+            "Show PEO TV packages",
+            "PEO Family price",
+            "PEO TV channel 313",
+            "Which channels are in PEO Gold?"
+        ):
+            self.assertEqual(classify_intent(question)[0], "peo_tv_catalog", question)
+
+    def test_peo_context_short_followup(self):
+        from app import resolve_conversation_query
+        query=resolve_conversation_query("What about their prices?", "peo_tv_catalog")
+        self.assertEqual(classify_intent(query)[0], "peo_tv_catalog")
+
+    def test_trio_remains_separate(self):
+        self.assertEqual(classify_intent("Trio Shine package prices")[0], "trio_packages")
+
+
 class ConversationContextTests(unittest.TestCase):
     def test_fibre_followup_resolves_to_package_lookup(self):
         from app import resolve_conversation_query
