@@ -167,7 +167,7 @@ APP_VERSION = "conversation-agent-assist-20261204"
 
 @app.get('/api/version')
 def api_version():
-    return {'version': APP_VERSION, 'mode': 'RULE_BASED_KNOWLEDGE_RETRIEVAL', 'features': ['4g-prepaid-postpaid','4g-recharge-rules','trio-packages','ftth-voice-tariffs','ftth-broadband-packages','rule-based-context-followups','peo-tv-excel-reference'], 'ai_enabled': False}
+    return {'version': APP_VERSION, 'mode': 'RULE_BASED_KNOWLEDGE_RETRIEVAL', 'features': ['4g-prepaid-postpaid','4g-recharge-rules','trio-packages','ftth-voice-tariffs','ftth-broadband-packages','rule-based-context-followups','peo-tv-knowledge-hub-reference'], 'ai_enabled': False}
 
 @app.get('/')
 def home():return FileResponse(Path(__file__).parent/'static'/'index.html', headers={'Cache-Control':'no-store, max-age=0'})
@@ -504,7 +504,7 @@ async def analyze(q:Query):
             return {'issue':label,'category':key,'source':url,'status':'matched' if matching or rows else 'no_match',
                     'peo_packages':matching,'selected_package':chosen,'peo_channels':rows[:12] if show_rows else [],
                     'peo_total_matches':payload.get('totalMatches',0) if isinstance(payload,dict) else 0,
-                    'date_note':'Excel source reference only. Prices, channel entitlements and taxes are not confirmed current tariffs.',
+                    'date_note':'Knowledge Hub reference only. Prices, channel entitlements and taxes are not confirmed current tariffs.',
                     'message':'Source-recorded PEO TV package and channel details. Verify before customer advice.'}
         if key == 'ftth_broadband_packages':
             # Only parse dedicated /fibre packages; no generic root API fallback.
