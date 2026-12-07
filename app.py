@@ -22,7 +22,7 @@ def resolve_conversation_query(transcript, context_category=None):
     explicit = bool(re.search(r'\b(?:fibre|fiber|ftth|megaline|copper|4\s*g|lte|trio|peotv|peo\s*tv|los)\b|ෆයිබර්|ට්‍රියෝ', t))
     if explicit or category not in {
         'ftth_broadband_packages','ftth_call_charges','ftth_old_call_charges',
-        'trio_packages','4g','megaline_call_charges','fiber_los','slow_internet'
+        'trio_packages','4g','megaline_call_charges','fiber_los','slow_internet','peo_tv_catalog'
     }:
         return text
     if not re.search(r'\b(?:it|its|their|them|those|these|that|the|what|how|much|charges?|price|pricing|cost|plans?|packages?|rates?|tax|benefits?|details?|more|about|old|previous|again)\b|ඒක|ඒව|මිල|ගාස්තු', t):
@@ -41,6 +41,8 @@ def resolve_conversation_query(transcript, context_category=None):
         return 'Trio package prices ' + text
     if category == '4g':
         return '4G ' + text
+    if category == 'peo_tv_catalog':
+        return 'PEO TV ' + text
     if category == 'megaline_call_charges':
         return 'Megaline calling charges ' + text
     return text
@@ -165,7 +167,7 @@ APP_VERSION = "conversation-agent-assist-20261204"
 
 @app.get('/api/version')
 def api_version():
-    return {'version': APP_VERSION, 'mode': 'RULE_BASED_KNOWLEDGE_RETRIEVAL', 'features': ['4g-prepaid-postpaid','4g-recharge-rules','trio-packages','ftth-voice-tariffs','ftth-broadband-packages','rule-based-context-followups'], 'ai_enabled': False}
+    return {'version': APP_VERSION, 'mode': 'RULE_BASED_KNOWLEDGE_RETRIEVAL', 'features': ['4g-prepaid-postpaid','4g-recharge-rules','trio-packages','ftth-voice-tariffs','ftth-broadband-packages','rule-based-context-followups','peo-tv-excel-reference'], 'ai_enabled': False}
 
 @app.get('/')
 def home():return FileResponse(Path(__file__).parent/'static'/'index.html', headers={'Cache-Control':'no-store, max-age=0'})
@@ -196,6 +198,8 @@ def list_of(value):
 def classify_intent(transcript):
     t = transcript.lower()
     # Tariff/product intent takes priority over generic fault classification.
+    if re.search(r'\bpeo\s*tv\b|\bpeotv\b|\bpeo\s+(?:gold|family|silver|bronze|titanium|platinum|entertainment|unnatham|uthayam|elite|hd)\b',t,re.I):
+        return 'peo_tv_catalog', 'PEO TV Channel & Package Catalogue'
     if re.search(r'4\s*g|four\s*g|\blte\b|4ජී|ෆෝජී', t, re.I):
         return '4g', '4G LTE Services'
     fibre = bool(re.search(r'\b(?:fibre|fiber|ftth|smartline)\b|ෆයිබර්|ෆයිබ', t))
@@ -408,7 +412,8 @@ async def analyze(q:Query):
     effective_query = resolve_conversation_query(q.transcript, q.context_category)
     key,label = classify_intent(effective_query)
     # The 4G prices are published from a dedicated Knowledge Hub endpoint.
-    paths = {'4g':'/api/knowledge-hub/4g',
+    paths = {'peo_tv_catalog':'/api/knowledge-hub/peo-tv/catalog',
+             '4g':'/api/knowledge-hub/4g',
              'trio_packages':'/api/knowledge-hub',
              'ftth_broadband_packages':'/api/knowledge-hub/fibre',
              'ftth_call_charges':'/api/knowledge-hub/voice',
@@ -454,9 +459,29 @@ async def analyze(q:Query):
                     'message':'4G package tariffs and service guidance from Smart Knowledge Hub.'
                     if plans else '4G tariff API has not returned packages. Recharge rules may still be available.'
                 }
+            if key == 'peo_tv_catalog':
+                # The KH API is a public, non-current commercial reference snapshot.
+                # Never pass officer names, customer identifiers or live-call details.
+                from urllib.parse import urlencode
+                safe_query = re.sub(r'\b(?:jarvis|please|can you|show me|tell me|what is|which|are|the|give me)\b','',effective_query,flags=re.I).strip()[:100]
+                safe_query = re.sub(r'\b(?:peo\s*tv|peotv|channels?|channel|packages?|prices?|cost|show|list|for)\b','',safe_query,flags=re.I).strip()
+                package = next((p for p in ['hd plus','titanium','platinum','gold','entertainment','family','silver plus','silver','unnatham','bronze','uthayam','elite'] if re.search(r'\b'+re.escape(p)+r'\b',effective_query,re.I)),None)
+                params = {'limit':'12'}
+                if safe_query and not re.match(r'^(?:what|how|much|many|is|do|does)\b',safe_query,re.I):params['q']=safe_query
+                if package:params['package']='peo-'+package.replace(' ','-')
+                url = BASE + path + '?' + urlencode(params)
             response = await client.get(url, headers={'Accept':'application/json'})
             response.raise_for_status()
             payload = response.json()
+        if key == 'peo_tv_catalog':
+            pkgs = payload.get('packages',[]) if isinstance(payload,dict) else []
+            rows = payload.get('channels',[]) if isinstance(payload,dict) else []
+            if not isinstance(pkgs,list):pkgs=[]
+            if not isinstance(rows,list):rows=[]
+            return {'issue':label,'category':key,'source':url,'status':'matched' if pkgs or rows else 'no_match',
+                    'peo_packages':pkgs,'peo_channels':rows[:12],
+                    'date_note':'Excel snapshot only. Prices, channel entitlements and taxes are NOT current verified tariffs.',
+                    'message':'Source-recorded PEO TV package rentals and channel references. Verify before customer advice.'}
         if key == 'ftth_broadband_packages':
             # Only parse dedicated /fibre packages; no generic root API fallback.
             plans = payload.get('packages', []) if isinstance(payload, dict) else []
