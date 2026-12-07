@@ -467,7 +467,12 @@ async def analyze(q:Query):
                 safe_query = re.sub(r'\b(?:peo\s*tv|peotv|channels?|channel|packages?|prices?|cost|show|list|for)\b','',safe_query,flags=re.I).strip()
                 package = next((p for p in ['hd plus','titanium','platinum','gold','entertainment','family','silver plus','silver','unnatham','bronze','uthayam','elite'] if re.search(r'\b'+re.escape(p)+r'\b',effective_query,re.I)),None)
                 params = {'limit':'12'}
-                if safe_query and not re.match(r'^(?:what|how|much|many|is|do|does)\b',safe_query,re.I):params['q']=safe_query
+                if package:
+                    safe_query = re.sub(r'\b'+re.escape(package)+r'\b','',safe_query,flags=re.I).strip()
+                # Strip conversational stopwords; only a channel name or number becomes a query.
+                safe_query = re.sub(r'\b(?:in|on|of|from|with|this|that|which|what|how|much|many|is|do|does|available|included|costs?|please|me|about)\b','',safe_query,flags=re.I).strip()
+                safe_query = re.sub(r'\s+',' ',safe_query).strip()
+                if safe_query:params['q']=safe_query
                 if package:params['package']='peo-'+package.replace(' ','-')
                 url = BASE + path + '?' + urlencode(params)
             response = await client.get(url, headers={'Accept':'application/json'})
