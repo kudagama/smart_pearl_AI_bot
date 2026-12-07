@@ -52,7 +52,7 @@ function friendlyAnswer(data){
  if(data.category==='peo_tv_catalog'&&data.selected_package){
   const p=data.selected_package,c=p.channelCounts||{};
   const rental=p.rentalLkr==null?'not specified':'Rs. '+Number(p.rentalLkr).toLocaleString('en-LK')+' per month';
-  const spoken=name+'I found '+p.name+'. Excel reference monthly rental is '+rental+'. Included channel rows: '+(c.included??'not stated')+'. Extra charge rows: '+(c.extraCharge??'not stated')+'. Please verify current prices and availability.';
+  const spoken=name+'I found '+p.name+'. Knowledge Hub reference monthly rental is '+rental+'. Included channel rows: '+(c.included??'not stated')+'. Extra charge rows: '+(c.extraCharge??'not stated')+'. Please verify current prices and availability.';
   return {display:spoken,spoken};
  }
  if(data.status!=='matched'||count===0){return {display:si?name+'මේ ප්‍රශ්නයට verified data හම්බුණේ නැහැ. වෙන විදිහකට search කරලා බලමුද?':name+'I could not find a verified answer for that. Shall we try another search?',spoken:name+'I could not find a verified answer for that. Shall we try another search?'}}
@@ -194,13 +194,13 @@ function renderCallingCharges(root,data){
  const p=el('p','muted','Historical source tariff only; confirm current prices, billing unit and tax before advising a customer.');root.append(p);
 }
 function renderPeoCatalogue(root,data){
- const note=el('p','warn',data.date_note||'Reference-only Excel prices and lineup; verify with tariff owner.');
+ const note=el('p','warn',data.date_note||'Knowledge Hub package and channel references; verify current tariffs and availability.');
  root.append(note);
  const chosen=data.selected_package;
  if(chosen){
   const panel=el('article','record');
   panel.append(el('h3','','Selected PEO TV Package: '+chosen.name));
-  panel.append(el('p','','Monthly rental: '+(chosen.rentalLkr==null?'Not supplied':'Rs. '+Number(chosen.rentalLkr).toLocaleString('en-LK'))+' (Excel reference; tax not confirmed)'));
+  panel.append(el('p','','Monthly rental: '+(chosen.rentalLkr==null?'Not supplied':'Rs. '+Number(chosen.rentalLkr).toLocaleString('en-LK'))+' (KH reference; tax not confirmed)'));
   panel.append(el('p','muted','Matrix SD/HD header: '+(chosen.sd||'N/A')+' SD · '+(chosen.hd||'N/A')+' HD'));
   if(chosen.channelCounts){
    const c=chosen.channelCounts;
@@ -213,7 +213,7 @@ function renderPeoCatalogue(root,data){
   const grid=el('div','records');grid.append(el('h3','','PEO TV Package Rental References'));
   pkgs.forEach(p=>{
    const item=el('article','record');item.append(el('h3','',p.name||'PEO package'));
-   item.append(el('p','',p.rentalLkr==null?'Rental not supplied':'Rs. '+Number(p.rentalLkr).toLocaleString('en-LK')+' / month (Excel reference, tax not confirmed)'));
+   item.append(el('p','',p.rentalLkr==null?'Rental not supplied':'Rs. '+Number(p.rentalLkr).toLocaleString('en-LK')+' / month (KH reference, tax not confirmed)'));
    item.append(el('p','muted','SD: '+(p.sd||'N/A')+' · HD: '+(p.hd||'N/A')));
    grid.append(item);
   });root.append(grid);
