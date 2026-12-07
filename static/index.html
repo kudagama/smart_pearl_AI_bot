@@ -190,8 +190,20 @@ function renderCallingCharges(root,data){
 function renderPeoCatalogue(root,data){
  const note=el('p','warn',data.date_note||'Reference-only Excel prices and lineup; verify with tariff owner.');
  root.append(note);
+ const chosen=data.selected_package;
+ if(chosen){
+  const panel=el('article','record');
+  panel.append(el('h3','','Selected PEO TV Package: '+chosen.name));
+  panel.append(el('p','','Monthly rental: '+(chosen.rentalLkr==null?'Not supplied':'Rs. '+Number(chosen.rentalLkr).toLocaleString('en-LK'))+' (Excel reference; tax not confirmed)'));
+  panel.append(el('p','muted','Matrix SD/HD header: '+(chosen.sd||'N/A')+' SD · '+(chosen.hd||'N/A')+' HD'));
+  if(chosen.channelCounts){
+   const c=chosen.channelCounts;
+   panel.append(el('p','','Included channel rows: '+c.included+' · Extra-fee rows: '+c.extraCharge+' · Other/unconfirmed rows: '+c.notConfirmed));
+  }
+  root.append(panel);
+ }
  const pkgs=(data.peo_packages||[]);
- if(pkgs.length){
+ if(pkgs.length&&!chosen){
   const grid=el('div','records');grid.append(el('h3','','PEO TV Package Rental References'));
   pkgs.forEach(p=>{
    const item=el('article','record');item.append(el('h3','',p.name||'PEO package'));
@@ -202,12 +214,12 @@ function renderPeoCatalogue(root,data){
  }
  const rows=(data.peo_channels||[]);
  if(rows.length){
-  root.append(el('h3','','PEO TV Channel Matches ('+rows.length+' shown)'));
+  root.append(el('h3','',chosen?(data.peo_total_matches||rows.length)+' package-specific channel matches ('+rows.length+' shown)':'PEO TV Channel Matches ('+rows.length+' shown)'));
   rows.forEach(c=>{
    const card=el('article','record');
    card.append(el('h3','',String(c.number)+' — '+c.name));
    if(c.referencePrice&&c.referencePrice!=='N/A')card.append(el('p','','Source a-la-carte reference: '+c.referencePrice));
-   if(c.selectedPackage)card.append(el('p','muted','Selected '+c.selectedPackage+': '+(c.packageCell||'Unspecified')));
+   if(chosen)card.append(el('p','muted',chosen.name+': '+(c.packageStatus==='included'?'Included ✔':c.packageCell||'Not confirmed')));
    if(c.tstv)card.append(el('p','muted','TSTV source: '+c.tstv));
    root.append(card);
   });
