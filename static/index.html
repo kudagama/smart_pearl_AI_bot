@@ -223,6 +223,8 @@ function detectToolCommand(query){
    return {name:'Smart Bill Calculator',url:TOOLKIT_BASE+'/bill-calculator',spoken:'I can open the reference bill calculator for you.'};
  if(/(?:peo tv|peotv|peo television)/.test(t)&&/(?:open|launch|go to|navigate)/.test(t))
    return {name:'PEO TV Guide',url:TOOLKIT_BASE+'/peo-tv-guide',spoken:'Here is the source-linked PEO TV guide.'};
+ if(/(?:agent assist|agent workspace|copilot dashboard|open workspace|open dashboard|knowledge gap)/.test(t))
+   return {name:'Agent Assist Workspace',url:TOOLKIT_BASE+'/workspace',spoken:'Your source-backed agent assist workspace is ready.'};
  if(/(?:guided|sop|troubleshoot|ticket draft|tt draft)/.test(t))
    return {name:'Agent Toolkit',url:TOOLKIT_BASE,spoken:'I have prepared the agent toolkit for guided troubleshooting.'};
  return null;
