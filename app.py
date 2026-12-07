@@ -210,7 +210,7 @@ def classify_intent(transcript):
     ))
     # "fiber packages" is a product question, never an LOS alarm.
     asks_fibre_plans = bool(re.search(
-        r'\b(?:packages?|plans?|broadband|internet|rentals?|prices?|pricing|quotas?)\b'
+        r'\b(?:packages?|plans?|broadband|internet|rentals?|prices?|pricing|quotas?|starter|home|plus|pro|edge|turbo)\b'
         r'|පැකේජ|පැකේජ්|මිල|ගාස්තු', t
     ))
     if fibre and asks_fibre_plans and not calls and not re.search(
@@ -223,7 +223,7 @@ def classify_intent(transcript):
         return 'ftth_call_charges', 'FTTH Voice Calling Charges'
     if re.search(r'\b(?:megaline|copper|adsl)\b',t) and calls:
         return 'megaline_call_charges','Megaline Voice Calling Charges'
-    if re.search(r'\btrio\b|\bshine\b|\bvibe\b', t) and re.search(r'price|cost|rent|package|plan|මිල|ගාස්තු', t):
+    if re.search(r'\btrio\b|\bshine\b|\bvibe\b', t) and re.search(r'price|cost|rent|package|plan|shine|vibe|මිල|ගාස්තු', t):
         return 'trio_packages', 'Trio Package Prices'
     return classify(transcript)
 
@@ -532,6 +532,15 @@ async def analyze(q:Query):
                     'message':'Megaline call rates retrieved.' if rows else 'No Megaline call rates found.'}
         if key == 'trio_packages':
             items = trio_packages(payload)
+            # Show the named package first rather than burying it in the full list.
+            needle = re.search(r'\b(shine|vibe\s*\+|vibe\s*plus|vibe|pet)\b',effective_query,re.I)
+            if needle:
+                requested=needle.group(1).lower().replace(' plus','+').replace(' ','')
+                ranked=sorted(items,key=lambda item:(
+                    0 if requested in str(item.get('name','')).lower().replace(' ','').replace('plus','+') else 1,
+                    str(item.get('name',''))
+                ))
+                items=ranked
             return {'issue':label,'category':key,'source':url,
                     'status':'matched' if items else 'no_match','packages':items,
                     'message':'Trio package prices from Knowledge Hub.' if items else 'No Trio prices available.'}
