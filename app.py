@@ -460,21 +460,34 @@ async def analyze(q:Query):
                     if plans else '4G tariff API has not returned packages. Recharge rules may still be available.'
                 }
             if key == 'peo_tv_catalog':
-                # The KH API is a public, non-current commercial reference snapshot.
-                # Never pass officer names, customer identifiers or live-call details.
+                # Only forward sanitized catalogue queries; never customer identifiers.
                 from urllib.parse import urlencode
-                safe_query = re.sub(r'\b(?:jarvis|please|can you|show me|tell me|what is|which|are|the|give me)\b','',effective_query,flags=re.I).strip()[:100]
-                safe_query = re.sub(r'\b(?:peo\s*tv|peotv|channels?|channel|packages?|prices?|cost|show|list|for)\b','',safe_query,flags=re.I).strip()
-                package = next((p for p in ['hd plus','titanium','platinum','gold','entertainment','family','silver plus','silver','unnatham','bronze','uthayam','elite'] if re.search(r'\b'+re.escape(p)+r'\b',effective_query,re.I)),None)
-                params = {'limit':'12'}
-                if package:
-                    safe_query = re.sub(r'\b'+re.escape(package)+r'\b','',safe_query,flags=re.I).strip()
-                # Strip conversational stopwords; only a channel name or number becomes a query.
-                safe_query = re.sub(r'\b(?:in|on|of|from|with|this|that|which|what|how|much|many|is|do|does|available|included|costs?|please|me|about)\b','',safe_query,flags=re.I).strip()
-                safe_query = re.sub(r'\s+',' ',safe_query).strip()
-                if safe_query:params['q']=safe_query
-                if package:params['package']='peo-'+package.replace(' ','-')
-                url = BASE + path + '?' + urlencode(params)
+                normalized = effective_query.lower()
+                clean = re.sub(r'\b(?:jarvis|please|can you|show me|tell me|what is|which|are|the|give me)\b','',normalized,flags=re.I)
+                variants = [
+                    ('hd plus','peo-hd-plus'),('silver plus','peo-silver-plus'),
+                    ('titanium','peo-titanium'),('platinum','peo-platinum'),
+                    ('entertainment','peo-entertainment'),('unnatham','peo-unnatham'),
+                    ('uthayam','peo-uthayam'),('bronze','peo-bronze'),
+                    ('family','peo-family'),('silver','peo-silver'),('gold','peo-gold'),
+                    ('elite','peo-elite-4g-lte')
+                ]
+                selected = next(((name,pid) for name,pid in variants if re.search(r'\b'+re.escape(name)+r'\b',normalized)),None)
+                terms = re.sub(r'\b(?:peo\s*tv|peotv|peo|channels?|ch|packages?|plans?|pricing|prices?|rentals?|costs?|charges?|details?|information|show|list|find|on|in|of|with|for|included|available|extra|add\s*on|what|how|much|many|is|do|does|me|please)\b',' ',clean,flags=re.I)
+                if selected: terms=re.sub(r'\b'+re.escape(selected[0])+r'\b',' ',terms,flags=re.I)
+                terms=re.sub(r'\s+',' ',terms).strip()[:70]
+                asks_channels=bool(re.search(r'\b(?:channels?|included|available|list|lineup)\b|\b(?:ch\s*)?\d{2,3}\b',normalized))
+                asks_extra=bool(re.search(r'\b(?:extra|add\s*on|additional|paid|chargeable)\b',normalized))
+                params={'limit':'12'}
+                if selected:
+                    params['package']=selected[1]
+                    params['status']='extra_charge' if asks_extra else 'included'
+                if terms and (asks_channels or not selected):
+                    params['q']=terms
+                # If no package was named and no channel search was requested,
+                # fetch the package list without filling the screen with arbitrary channels.
+                if not selected and not asks_channels and not terms: params['limit']='1'
+                url=BASE+path+'?'+urlencode(params)
             response = await client.get(url, headers={'Accept':'application/json'})
             response.raise_for_status()
             payload = response.json()
@@ -483,10 +496,16 @@ async def analyze(q:Query):
             rows = payload.get('channels',[]) if isinstance(payload,dict) else []
             if not isinstance(pkgs,list):pkgs=[]
             if not isinstance(rows,list):rows=[]
-            return {'issue':label,'category':key,'source':url,'status':'matched' if pkgs or rows else 'no_match',
-                    'peo_packages':pkgs,'peo_channels':rows[:12],
-                    'date_note':'Excel snapshot only. Prices, channel entitlements and taxes are NOT current verified tariffs.',
-                    'message':'Source-recorded PEO TV package rentals and channel references. Verify before customer advice.'}
+            chosen=payload.get('selectedPackage') if isinstance(payload,dict) else None
+            if not isinstance(chosen,dict):chosen=None
+            package_id=chosen.get('id') if chosen else None
+            matching=[p for p in pkgs if isinstance(p,dict) and p.get('id')==package_id] if package_id else pkgs
+            show_rows=bool(chosen or re.search(r'\b(?:channels?|ch\s*\d+|number|lineup)\b',effective_query,re.I))
+            return {'issue':label,'category':key,'source':url,'status':'matched' if matching or rows else 'no_match',
+                    'peo_packages':matching,'selected_package':chosen,'peo_channels':rows[:12] if show_rows else [],
+                    'peo_total_matches':payload.get('totalMatches',0) if isinstance(payload,dict) else 0,
+                    'date_note':'Excel source reference only. Prices, channel entitlements and taxes are not confirmed current tariffs.',
+                    'message':'Source-recorded PEO TV package and channel details. Verify before customer advice.'}
         if key == 'ftth_broadband_packages':
             # Only parse dedicated /fibre packages; no generic root API fallback.
             plans = payload.get('packages', []) if isinstance(payload, dict) else []
