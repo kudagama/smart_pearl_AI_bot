@@ -40,6 +40,7 @@ function recordCount(data){
  if(data.category==='ftth_broadband_packages')return (data.fibre_packages||[]).length;
  if(data.category==='4g')return (data.packages||[]).length||(data.four_g||[]).length;
  if(data.category==='trio_packages')return (data.packages||[]).length;
+ if(data.category==='peo_tv_catalog')return (data.peo_channels||[]).length||(data.peo_packages||[]).length;
  if(['ftth_call_charges','ftth_old_call_charges'].includes(data.category))return (data.call_rates||[]).length;
  if(data.category==='megaline_call_charges')return (data.megaline_rates||[]).length;
  return (data.guidance||[]).length;
@@ -49,7 +50,7 @@ function friendlyAnswer(data){
  const si=$('language').value==='si-LK';
  if(data.status==='unavailable'){return {display:si?name+'Knowledge Hub එක දැන් unavailable. ටිකකින් ආයෙ try කරමු.':name+'the Knowledge Hub is unavailable right now. Try again shortly.',spoken:name+'the Knowledge Hub is unavailable right now. Please try again.'}}
  if(data.status!=='matched'||count===0){return {display:si?name+'මේ ප්‍රශ්නයට verified data හම්බුණේ නැහැ. වෙන විදිහකට search කරලා බලමුද?':name+'I could not find a verified answer for that. Shall we try another search?',spoken:name+'I could not find a verified answer for that. Shall we try another search?'}}
- const what=data.category==='trio_packages'?'Trio packages':data.category==='ftth_broadband_packages'?'Fibre broadband packages':data.category==='4g'?'4G information':data.category==='megaline_call_charges'?'Megaline call charges':
+ const what=data.category==='peo_tv_catalog'?'PEO TV package and channel references':data.category==='trio_packages'?'Trio packages':data.category==='ftth_broadband_packages'?'Fibre broadband packages':data.category==='4g'?'4G information':data.category==='megaline_call_charges'?'Megaline call charges':
  ['ftth_call_charges','ftth_old_call_charges'].includes(data.category)?'Fibre voice call charges':data.category==='fiber_los'?'LOS troubleshooting guidance':
  data.category==='slow_internet'?'internet troubleshooting guidance':'matching Knowledge Hub information';
  const spoken=name+'I found '+count+' '+(count===1?'result':'results')+' for '+what+'. Have a look at your screen. The source details are right there.';
@@ -186,13 +187,41 @@ function renderCallingCharges(root,data){
  });
  const p=el('p','muted','Historical source tariff only; confirm current prices, billing unit and tax before advising a customer.');root.append(p);
 }
-function render(data){const root=$('result');root.replaceChildren(el('h2','',data.issue||'Analysis result'),el('p',data.status==='matched'?'good':'warn',data.message));const source=el('p','muted','Source: ');const link=el('a','',data.source||'#');link.href=data.source||'#';link.target='_blank';link.rel='noopener noreferrer';source.append(link);root.append(source);if(data.category==='ftth_broadband_packages'){renderFibrePackages(root,data);return}if(['ftth_call_charges','ftth_old_call_charges','megaline_call_charges'].includes(data.category)){renderCallingCharges(root,data);return}if(data.category==='4g'){renderFourG(root,data);return}if(data.category==='trio_packages'){renderPackages(root,data);return}if(!data.guidance?.length){root.append(el('div','empty','No verified matching guidance available for this query.'));return}data.guidance.forEach((item,index)=>{const card=el('article','record');card.append(el('h3','',item.title||'Matching knowledge record '+(index+1)));if(item.rule_id)card.append(el('span','pill','Rule ID: '+item.rule_id));section(card,'🛠️ Recommended troubleshooting',item.steps,true);section(card,'💬 Questions to ask customer',item.questions,true);section(card,'🎫 TT routing and escalation',item.routing);if(item.details?.length){const more=el('details');more.append(el('summary','','Additional source details'));item.details.forEach(detail=>{const field=el('div','field');field.append(el('div','field-name',detail.label));field.append(el('div','field-value',stringify(detail.value)));more.append(field)});card.append(more)}root.append(card)})}
+function renderPeoCatalogue(root,data){
+ const note=el('p','warn',data.date_note||'Reference-only Excel prices and lineup; verify with tariff owner.');
+ root.append(note);
+ const pkgs=(data.peo_packages||[]);
+ if(pkgs.length){
+  const grid=el('div','records');grid.append(el('h3','','PEO TV Package Rental References'));
+  pkgs.forEach(p=>{
+   const item=el('article','record');item.append(el('h3','',p.name||'PEO package'));
+   item.append(el('p','',p.rentalLkr==null?'Rental not supplied':'Rs. '+Number(p.rentalLkr).toLocaleString('en-LK')+' / month (Excel reference, tax not confirmed)'));
+   item.append(el('p','muted','SD: '+(p.sd||'N/A')+' · HD: '+(p.hd||'N/A')));
+   grid.append(item);
+  });root.append(grid);
+ }
+ const rows=(data.peo_channels||[]);
+ if(rows.length){
+  root.append(el('h3','','PEO TV Channel Matches ('+rows.length+' shown)'));
+  rows.forEach(c=>{
+   const card=el('article','record');
+   card.append(el('h3','',String(c.number)+' — '+c.name));
+   if(c.referencePrice&&c.referencePrice!=='N/A')card.append(el('p','','Source a-la-carte reference: '+c.referencePrice));
+   if(c.selectedPackage)card.append(el('p','muted','Selected '+c.selectedPackage+': '+(c.packageCell||'Unspecified')));
+   if(c.tstv)card.append(el('p','muted','TSTV source: '+c.tstv));
+   root.append(card);
+  });
+ }
+ const a=el('a','','See complete package-by-channel matrix ↗');
+ a.href='https://smart-knowledge-hub-sandy.vercel.app/knowledge-hub/agent-toolkit/peo-tv-guide';a.rel='noopener noreferrer';a.target='_blank';root.append(a);
+}
+function render(data){const root=$('result');root.replaceChildren(el('h2','',data.issue||'Analysis result'),el('p',data.status==='matched'?'good':'warn',data.message));const source=el('p','muted','Source: ');const link=el('a','',data.source||'#');link.href=data.source||'#';link.target='_blank';link.rel='noopener noreferrer';source.append(link);root.append(source);if(data.category==='ftth_broadband_packages'){renderFibrePackages(root,data);return}if(['ftth_call_charges','ftth_old_call_charges','megaline_call_charges'].includes(data.category)){renderCallingCharges(root,data);return}if(data.category==='4g'){renderFourG(root,data);return}if(data.category==='trio_packages'){renderPackages(root,data);return}if(data.category==='peo_tv_catalog'){renderPeoCatalogue(root,data);return}if(!data.guidance?.length){root.append(el('div','empty','No verified matching guidance available for this query.'));return}data.guidance.forEach((item,index)=>{const card=el('article','record');card.append(el('h3','',item.title||'Matching knowledge record '+(index+1)));if(item.rule_id)card.append(el('span','pill','Rule ID: '+item.rule_id));section(card,'🛠️ Recommended troubleshooting',item.steps,true);section(card,'💬 Questions to ask customer',item.questions,true);section(card,'🎫 TT routing and escalation',item.routing);if(item.details?.length){const more=el('details');more.append(el('summary','','Additional source details'));item.details.forEach(detail=>{const field=el('div','field');field.append(el('div','field-name',detail.label));field.append(el('div','field-value',stringify(detail.value)));more.append(field)});card.append(more)}root.append(card)})}
 const TOOLKIT_BASE='https://smart-knowledge-hub-sandy.vercel.app/knowledge-hub/agent-toolkit';
 function detectToolCommand(query){
  const t=query.toLowerCase().replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ');
  if(/(?:calculate|calculator|bill estimate|monthly bill|bill total|tax breakdown)/.test(t))
    return {name:'Smart Bill Calculator',url:TOOLKIT_BASE+'/bill-calculator',spoken:'I can open the reference bill calculator for you.'};
- if(/(?:peo tv|peotv|peo television)/.test(t)&&/(?:guide|channel|list|hd|sports|show|find)/.test(t))
+ if(/(?:peo tv|peotv|peo television)/.test(t)&&/(?:open|launch|go to|navigate)/.test(t))
    return {name:'PEO TV Guide',url:TOOLKIT_BASE+'/peo-tv-guide',spoken:'Here is the source-linked PEO TV guide.'};
  if(/(?:guided|sop|troubleshoot|ticket draft|tt draft)/.test(t))
    return {name:'Agent Toolkit',url:TOOLKIT_BASE,spoken:'I have prepared the agent toolkit for guided troubleshooting.'};
